@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OHICK VENDEDOR | DATABASE ONLINE</title>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --neon: #00ff41; --bg: #050505; --card: #111; }
+        body { background: var(--bg); color: white; font-family: 'Poppins'; margin: 0; padding: 20px; }
+        .box-v { background: var(--card); padding: 20px; border-radius: 15px; border: 1px solid #222; margin-bottom: 15px; }
+        .input-v { width: 100%; padding: 15px; background: #000; border: 1px solid #333; border-radius: 10px; color: white; margin-bottom: 10px; }
+        .btn-v { width: 100%; padding: 15px; background: var(--neon); color: black; border: none; border-radius: 10px; font-weight: bold; font-family: 'Orbitron'; }
+    </style>
+</head>
+<body>
+    <div id="login-v" style="height:80vh; display:flex; flex-direction:column; justify-content:center;">
+        <h2 style="font-family:'Orbitron'; color:var(--neon); text-align:center;">OHICK VENDEDOR</h2>
+        <input type="text" id="uv" class="input-v" placeholder="Usuário">
+        <input type="password" id="pv" class="input-v" placeholder="Senha">
+        <button class="btn-v" onclick="vLogin()">ENTRAR</button>
+    </div>
+
+    <div id="panel-v" style="display:none;">
+        <div class="box-v">
+            <h3 style="font-size:12px; color:var(--neon); margin:0;">GERAR KEY</h3>
+            <select id="v-days" class="input-v" style="margin-top:10px;">
+                <option value="1">1 Dia</option><option value="7">7 Dias</option><option value="30">30 Dias</option>
+            </select>
+            <button class="btn-v" onclick="vGen()">CRIAR E COPIAR</button>
+        </div>
+        <div id="v-ranking" class="box-v"><h4>Top 3 Vendedores:</h4></div>
+        <div id="my-keys" style="font-size:12px;"></div>
+    </div>
+
+<script>
+    const firebaseConfig = { databaseURL: "https://keysscript-default-rtdb.firebaseio.com/" };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    let currentV = "";
+
+    function vLogin() {
+        const u = document.getElementById('uv').value;
+        const p = document.getElementById('pv').value;
+        db.ref('users/'+u).once('value', snap => {
+            const d = snap.val();
+            if(d && d.password === p) {
+                currentV = u;
+                document.getElementById('login-v').style.display='none';
+                document.getElementById('panel-v').style.display='block';
+                db.ref('users/'+u).update({ status: 'online' });
+                db.ref('users/'+u).onDisconnect().update({ status: 'offline' });
+                startV();
+            } else { alert("Erro!"); }
+        });
+    }
+
+    function vGen() {
+        const id = "OHICK-V-" + Math.random().toString(36).substr(2, 6).toUpperCase();
+        db.ref('keys/'+id).set({ key:id, dias:document.getElementById('v-days').value, status:'ativo', criador:currentV });
+        navigator.clipboard.writeText(id);
+        alert("Copiada!");
+    }
+
+    function startV() {
+        db.ref('keys').on('value', snap => {
+            const list = document.getElementById('my-keys'); list.innerHTML="<h4>Minhas Keys:</h4>";
+            let rankMap = {};
+            snap.forEach(c => {
+                const k = c.val();
+                if(k.criador !== 'DONO') rankMap[k.criador] = (rankMap[k.criador] || 0) + 1;
+                if(k.criador === currentV) list.innerHTML += `<div style="background:#111; padding:10px; margin-bottom:5px; border-radius:5px;">${k.key}</div>`;
+            });
+            const sorted = Object.entries(rankMap).sort((a,b)=>b[1]-a[1]).slice(0,3);
+            const rDiv = document.getElementById('v-ranking'); rDiv.innerHTML="<h4>Ranking Atual:</h4>";
+            sorted.forEach((v,i)=> rDiv.innerHTML += `<div>${i+1}º ${v[0]} - ${v[1]} Keys</div>`);
+        });
+    }
+</script>
+</body>
+</html>
